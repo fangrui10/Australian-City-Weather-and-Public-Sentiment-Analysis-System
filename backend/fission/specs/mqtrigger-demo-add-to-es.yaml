@@ -1,0 +1,23 @@
+apiVersion: fission.io/v1
+kind: MessageQueueTrigger
+metadata:
+  name: demo-add-to-es
+spec:
+  contentType: application/json
+  cooldownPeriod: 300
+  errorTopic: demo_errors
+  functionref:
+    functionweights: null
+    name: demo-add
+    type: name
+  maxReplicaCount: 100
+  maxRetries: 3
+  messageQueueType: redis
+  metadata:
+    address: redis-headless.redis.svc.cluster.local:6379
+    listLength: "100"
+    listName: demo_processed
+  minReplicaCount: 0
+  mqtkind: keda
+  pollingInterval: 30
+  topic: demo_processed

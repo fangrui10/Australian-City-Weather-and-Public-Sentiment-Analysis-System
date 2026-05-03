@@ -1,0 +1,29 @@
+apiVersion: fission.io/v1
+kind: Environment
+metadata:
+  name: python39x
+spec:
+  builder:
+    command: build
+    container:
+      name: builder
+      resources: {}
+    image: fission/python-builder-3.9
+    podspec:
+      containers:
+      - name: builder
+        resources: {}
+  imagepullsecret: ""
+  keeparchive: false
+  poolsize: 3
+  resources: {}
+  runtime:
+    container:
+      name: python39x
+      resources: {}
+    image: lmorandini/python39x:1.0.0
+    podspec:
+      containers:
+      - name: python39x
+        resources: {}
+  version: 3

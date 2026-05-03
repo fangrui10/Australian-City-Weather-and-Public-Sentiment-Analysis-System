@@ -1,0 +1,53 @@
+include:
+- ./functions/test-upload-data.py
+kind: ArchiveUploadSpec
+name: functions-test-upload-data-py-k3s7
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: test-upload-data-d00ed730-c6b4-4021-a99b-a3da8c5f7861
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-test-upload-data-py-k3s7
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+  lastUpdateTimestamp: "2026-05-02T14:47:37Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: test-upload-data
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    packageref:
+      name: test-upload-data-d00ed730-c6b4-4021-a99b-a3da8c5f7861
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

@@ -1,0 +1,50 @@
+include:
+- ./functions/demo_processor.py
+kind: ArchiveUploadSpec
+name: functions-demo-processor-py-LAiL
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: demo-processor-794e1308-835e-484b-af1e-31684be282b4
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-demo-processor-py-LAiL
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+  lastUpdateTimestamp: "2026-05-03T10:13:49Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: demo-processor
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    packageref:
+      name: demo-processor-794e1308-835e-484b-af1e-31684be282b4
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

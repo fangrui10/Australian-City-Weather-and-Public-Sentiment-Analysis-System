@@ -1,0 +1,10 @@
+apiVersion: fission.io/v1
+kind: TimeTrigger
+metadata:
+  name: demo-ingest
+spec:
+  cron: '@every 5s'
+  functionref:
+    functionweights: null
+    name: demo-harvester
+    type: name
