@@ -1,0 +1,52 @@
+include:
+- ./functions/reddittest_harvester/reddittest_harvester.py
+- ./functions/reddittest_harvester/reddit_test.json
+kind: ArchiveUploadSpec
+name: functions-reddittest-harvester-reddittest-harvester-py-9rJh
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: reddittest-harvester-3a401443-06c2-4db3-91ff-f02e1bc03a29
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-reddittest-harvester-reddittest-harvester-py-9rJh
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+  lastUpdateTimestamp: "2026-05-05T07:22:58Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: reddittest-harvester
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    functionName: reddittest_harvester.main
+    packageref:
+      name: reddittest-harvester-3a401443-06c2-4db3-91ff-f02e1bc03a29
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}
