@@ -201,14 +201,6 @@ cd /mnt/d/Study/UniMelbSubjects/CCC_RE/Assignment2/comp90024_team_55
 source ./ccc_venv/bin/activate
 ```
 
-## Notes
-
-Node = 虚拟机
-Pod = 楼里的一个房间
-Container = 房间里真正运行的人/机器
-
-Namespace可以表示k8s里的逻辑分区
-
 # Development Record
 
 ## Port-Forward
