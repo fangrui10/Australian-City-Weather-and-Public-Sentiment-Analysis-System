@@ -1,0 +1,55 @@
+include:
+- ./functions/realtime_weather_harvester.py
+- ./functions/weather_harvester_comm.py
+kind: ArchiveUploadSpec
+name: functions-realtime-weather-harvester-py-cZCy
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: realtime-weather-harvester-d46d6798-a3df-4beb-b0a9-318ce22642fc
+spec:
+  deployment:
+    checksum: {}
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+    type: url
+    url: archive://functions-realtime-weather-harvester-py-cZCy
+status:
+  buildstatus: pending
+  lastUpdateTimestamp: "2026-05-05T14:43:44Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: realtime-weather-harvester
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    functionName: realtime_weather_harvester.main
+    packageref:
+      name: realtime-weather-harvester-d46d6798-a3df-4beb-b0a9-318ce22642fc
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

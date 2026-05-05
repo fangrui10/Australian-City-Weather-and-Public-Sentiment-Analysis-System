@@ -1,0 +1,10 @@
+apiVersion: fission.io/v1
+kind: TimeTrigger
+metadata:
+  name: realtime-weather-daily
+spec:
+  cron: 0 22 * * *
+  functionref:
+    functionweights: null
+    name: realtime-weather-harvester
+    type: name

@@ -1,93 +1,468 @@
-# COMP90024_team_55
+# Environment configuration
+
+```bash
+# clone git@gitlab.unimelb.edu.au:rfang3217/comp90024_team_55.git
+sudo apt update -y
+
+# Install jq
+sudo apt install jq -y
+
+# Config python environment using uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source ~/.bashrc
+
+cd your_project
+
+uv init
+uv python pin 3.9
+uv sync
+
+sudo apt install -y build-essential libev-dev
+uv add -r requirements.txt
+
+uv sync
+
+
+uv venv ccc_venv --python 3.12
+source ccc_venv/bin/activate
+# Install openstack client
+uv pip install --python ccc_venv/bin/python \
+  python-openstackclient \
+  python-cinderclient \
+  python-keystoneclient \
+  python-magnumclient \
+  python-neutronclient \
+  python-novaclient \
+  python-octaviaclient
+
+# Install kubectl
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+
+# Install helm
+curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
+chmod 700 get_helm.sh
+./get_helm.sh
+
+
+ssh -i .\.ssh\RuiFang.pem ubuntu@172.26.134.113
+```
+
+## Create Kubernetes Cluster
+
+```bash
+openstack coe cluster create\
+  --cluster-template "kubernetes-v1.34.6-melbourne-qh2-uom-v1" \
+  --node-count 3 \
+  --master-count 1 \
+  --master-flavor "uom.mse.2c9g"\
+  --flavor "uom.mse.2c9g"\
+  comp90024
+
+# Healthy Check
+openstack coe cluster show comp90024 --fit-width
+```
+
+## Config KubeCTL
+
+```bash
+# Create Config File
+openstack coe cluster config comp90024
+mv config ~/.kube/config # if it doesn't exist, use command to create: mkdir -p ~/.kube
+chmod 600 ~/.kube/config
+
+# Check if the configuration was successful
+kubectl get nodes
+```
+
+## Create persistent storage to prevent data from being deleted
+
+```bash
+kubectl apply -f ../comp90024/installation/storage-class.yaml # Change to your own path
+
+# Check if the configuration was successful
+kubectl get storageclass
+```
+
+## Install ElasticSearch
+
+```bash
+helm repo add elastic https://helm.elastic.co
+helm repo update
+helm upgrade --install elastic-operator elastic/eck-operator\
+  --namespace elastic\
+  --create-namespace\
+  --version "v3.2.0"
+
+# Check
+kubectl get pods -n elastic --watch
+
+# Apply Elastic Search
+kubectl apply -f ./installation/elasticsearch.yaml
+
+# Check
+kubectl get pods -n elastic --watch
+
+# Set Password
+kubectl -n elastic create secret generic elasticsearch-es-elastic-user\
+  --from-literal=elastic='elastic'\
+  --dry-run=client -o yaml\
+  | kubectl apply -f -
+```
+
+## Install Kibana
+
+Kibana is a frontend that shows what's in ElasticSearch database.
+
+```bash
+# Install
+kubectl apply -f ./installation/kibana.yaml
+
+# Check
+kubectl get pods -n elastic --watch
+kubectl get service -n elastic
+```
+
+## Deploy Fission
+
+```bash
+export FISSION_VERSION='1.22.0'
+kubectl create -k "github.com/fission/fission/crds/v1?ref=v${FISSION_VERSION}"
+helm repo add fission-charts "https://fission.github.io/fission-charts/"
+helm repo update
+helm upgrade fission fission-charts/fission-all --install\
+  --version ${FISSION_VERSION}\
+  --namespace fission \
+  --create-namespace\
+  --set routerServiceType='ClusterIP'\
+  --set persistence.storageClass='perfretain'
+ 
+# Check
+kubectl get pods -n fission --watch
+```
+
+## Install Fission Client
+
+```bash
+# Install
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+curl -L https://github.com/fission/fission/releases/download/v${FISSION_VERSION}/fission-v${FISSION_VERSION}-${OS}-amd64 -o /tmp/fission\
+   && chmod +x /tmp/fission && sudo mv /tmp/fission /usr/local/bin/
+
+# Check
+fission check
+```
 
 
 
-## Getting started
+# Environment Validation
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+```bash
+# Create an env and a function to test if fission works well
+(
+  cd fission
+  fission env create --name python --image fission/python-env --builder fission/python-builder
+  fission function create --name health --env python --code ./functions/health.py
+  fission function test --name health | jq '.'
+)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+# If unable to authenticate, try run below command first
+(cd fission;  fission function update --name health --code ./functions/health.py;  fission function test --name health | jq '.')
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+# Delete function and env just created
+fission function delete --name health
+fission env delete --name python
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.unimelb.edu.au/rfang3217/comp90024_team_55.git
-git branch -M main
-git push -uf origin main
+
+## Check ElasticSearch by kibana
+
+```bash
+kubectl port-forward service/kibana-kb-http  -n elastic 5601:5601
+
+https://localhost:5601/
 ```
 
-## Integrate with your tools
+## Open a shell in nodes or pods
 
-* [Set up project integrations](https://gitlab.unimelb.edu.au/rfang3217/comp90024_team_55/-/settings/integrations)
+```bash
+kubectl get nodes
+# Shell on a node
+kubectl debug node/comp90024-r5f2ddbvegvd-default-worker-nq8jj-c498s -it --image=busybox --profile=general
 
-## Collaborate with your team
+# Shell on ElasticSearch pods
+kubectl exec elasticsearch-es-default-0 -it --namespace elastic -- /bin/bash
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
 
-## Test and Deploy
 
-Use the built-in continuous integration in GitLab.
+```bash
+cd /mnt/d/Study/UniMelbSubjects/CCC_RE/Assignment2/comp90024_team_55
+source ./ccc_venv/bin/activate
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Notes
 
-***
+Node = 虚拟机
+Pod = 楼里的一个房间
+Container = 房间里真正运行的人/机器
 
-# Editing this README
+Namespace可以表示k8s里的逻辑分区
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# Development Record
 
-## Suggestions for a good README
+## Port-Forward
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```bash
+# Fission
+kubectl port-forward service/router -n fission 9090:80
 
-## Name
-Choose a self-explaining name for your project.
+# Elastic Search
+kubectl port-forward service/elasticsearch-es-http -n elastic 9200:9200
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+# Kibana
+kubectl port-forward service/kibana-kb-http  -n elastic 5601:5601
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+# Redis
+kubectl port-forward service/redis-insight --namespace redis 5540:5540
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Fission
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```bash
+# Create Data Workflow Functions
+(
+	cd backend/fission
+	fission function create --spec --name reddittest-harvester --env python39x --code ./functions/reddittest_harvester/reddittest_harvester.py --entrypoint "reddittest_harvester.main"
+	
+	fission function create --spec \
+      --name reddittest-processor \
+      --env python39x \
+      --code ./functions/reddittest_processor.py \
+      --entrypoint "reddittest_processor.main" \
+      
+	fission function create --spec --name reddittest-add --env python39x --code ./functions/reddittest_add.py --configmap shared-data --entrypoint "reddittest_add.main"
+)
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+At the begining of ./functions/reddittest_harvester/reddittest_harvester.py adding:
+include:
+- ./functions/reddittest_harvester/reddit_test.json
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+# Create triggers
+(
+	cd backend/fission
+	fission timetrigger create --spec \
+      --name reddittest-harvester \
+      --function reddittest-harvester \
+      --cron '@every 5s'
 
-## License
-For open source projects, say how it is licensed.
+    fission mqtrigger create --spec \
+      --name reddittest-processing \
+      --function reddittest-processor \
+      --mqtype redis \
+      --mqtkind keda \
+      --topic reddittest_raw \
+      --resptopic reddittest_processed \
+      --errortopic reddittest_errors \
+      --minreplicacount 0 \
+      --maxreplicacount 2 \
+      --maxretries 3 \
+      --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
+      --metadata "listName=reddittest_raw" \
+      --metadata "listLength=100"
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+    fission mqtrigger create --spec \
+      --name reddittest-add-to-es \
+      --function reddittest-add \
+      --mqtype redis \
+      --mqtkind keda \
+      --topic reddittest_processed \
+      --errortopic reddittest_errors \
+      --maxretries 3 \
+      --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
+      --metadata "listName=reddittest_processed" \
+      --metadata "listLength=100"
+)
+
+
+# Weather Harvester Function
+# Create Function
+(
+  cd backend/fission
+
+  fission function create --spec \
+    --name history-weather-harvester \
+    --env python39x \
+    --src ./functions/history_weather_harvester.py \
+    --src ./functions/weather_harvester_comm.py \
+    --entrypoint "history_weather_harvester.main" \
+    --configmap shared-data
+
+  fission function create --spec \
+    --name realtime-weather-harvester \
+    --env python39x \
+    --src ./functions/realtime_weather_harvester.py \
+    --src ./functions/weather_harvester_comm.py \
+    --entrypoint "realtime_weather_harvester.main" \
+    --configmap shared-data
+)
+
+# Create Trigger
+(
+	cd backend/fission
+	fission timetrigger create --spec \
+        --name realtime-weather-daily \
+        --function realtime-weather-harvester \
+        --cron "0 22 * * *"
+)
+
+# Increase timeout time, run history weather harvester
+fission function update --name history-weather-harvester --fntimeout 600
+fission function test --name history-weather-harvester --timeout 600s
+
+fission spec apply --specdir backend/fission/specs --wait
+
+# Elastic Search Query Function
+# Create Function
+(
+	cd backend/fission
+	fission function create --spec \
+		--name get-sentiments \
+         --env python39x \
+         --code ./functions/get_sentiments.py \
+         --entrypoint "get_sentiments.main" \
+         --configmap shared-data
+)
+
+# Add HTTPTrigger
+(
+	cd backend/fission
+	fission route create --spec \
+		--url /elasticsearch/reddit_test/sentiments \
+		--function get-sentiments \
+         --method GET \
+		--name get-sentiments
+)
+
+
+
+# Apply spec to cloud cluster
+fission spec apply --specdir backend/fission/specs --wait
+
+# Print log
+fission function log -f --name history-weather-harvester
+```
+
+
+
+## Elastic Search
+
+```bash
+# Create Social Media Data Index
+curl -XPUT -k 'https://127.0.0.1:9200/reddit_test' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "settings": {
+      "index": {
+        "number_of_shards": 3,
+        "number_of_replicas": 1
+      },
+      "analysis": {
+        "analyzer": {
+          "default": {
+            "type": "standard"
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "id": {
+          "type": "keyword"
+        },
+        "source": {
+          "type": "keyword"
+        },
+        "city": {
+          "type": "keyword"
+        },
+        "title": {
+          "type": "text",
+          "fields": {
+            "keyword": { "type": "keyword", "ignore_above": 256 }
+          }
+        },
+        "body": {
+          "type": "text"
+        },
+        "tags": {
+          "type": "keyword"
+        },
+        "sentiment": {
+          "type": "keyword"
+        },
+        "topics": {
+          "type": "keyword"
+        },
+        "create_time": {
+          "type": "date"
+        }
+      }
+    }
+  }' \
+  --user 'elastic:elastic' | jq '.'
+  
+# Create Weather index
+curl -XPUT -k 'https://127.0.0.1:9200/city_weather' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "settings": {
+      "index": {
+        "number_of_shards": 3,
+        "number_of_replicas": 1
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "city":               { "type": "keyword" },
+        "product_id":         { "type": "keyword" },
+        "date":               { "type": "date", "format": "yyyy-MM-dd" },
+
+        "min_temp_c":         { "type": "float"   },
+        "max_temp_c":         { "type": "float"   },
+        "rainfall_mm":        { "type": "float"   },
+        "evaporation_mm":     { "type": "float"   },
+        "sunshine_hours":     { "type": "float"   },
+
+        "gust_dir":           { "type": "keyword" },
+        "gust_speed_kmh":     { "type": "integer" },
+        "gust_time":          { "type": "keyword" },
+
+        "temp_9am_c":         { "type": "float"   },
+        "rh_9am_pct":         { "type": "integer" },
+        "cloud_9am_oktas":    { "type": "integer" },
+        "wind_dir_9am":       { "type": "keyword" },
+        "wind_speed_9am_kmh": { "type": "integer" },
+        "pressure_9am_hpa":   { "type": "float"   },
+
+        "temp_3pm_c":         { "type": "float"   },
+        "rh_3pm_pct":         { "type": "integer" },
+        "cloud_3pm_oktas":    { "type": "integer" },
+        "wind_dir_3pm":       { "type": "keyword" },
+        "wind_speed_3pm_kmh": { "type": "integer" },
+        "pressure_3pm_hpa":   { "type": "float"   },
+
+        "source":             { "type": "keyword" },
+        "ingested_at":        { "type": "date"    }
+      }
+    }
+  }' \
+  --user 'elastic:elastic' | jq '.'
+```

@@ -1,0 +1,54 @@
+include:
+- ./functions/get_sentiments.py
+kind: ArchiveUploadSpec
+name: functions-get-sentiments-py-KVUt
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: get-sentiments-1b786a97-edd7-4cdc-9954-e5c9a8f3121e
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-get-sentiments-py-KVUt
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+  lastUpdateTimestamp: "2026-05-05T11:16:34Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: get-sentiments
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    functionName: get_sentiments.main
+    packageref:
+      name: get-sentiments-1b786a97-edd7-4cdc-9954-e5c9a8f3121e
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

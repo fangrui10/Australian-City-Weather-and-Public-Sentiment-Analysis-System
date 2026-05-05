@@ -16,11 +16,9 @@ def main() -> Tuple[Dict[str, Any], int]:
     try:
         data = request.get_json()
 
-        # 兼容 MQTrigger 传来的 body 是字符串的情况
         if isinstance(data, str):
             data = json.loads(data)
 
-        # 兼容 processor 返回单个 dict 或 list
         docs = data if isinstance(data, list) else [data]
 
         inserted = []

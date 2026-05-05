@@ -1,0 +1,55 @@
+include:
+- ./functions/history_weather_harvester.py
+- ./functions/weather_harvester_comm.py
+kind: ArchiveUploadSpec
+name: functions-history-weather-harvester-py-6ABK
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: history-weather-harvester-4f563615-615d-4860-a601-1ab48e47913a
+spec:
+  deployment:
+    checksum: {}
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+    type: url
+    url: archive://functions-history-weather-harvester-py-6ABK
+status:
+  buildstatus: pending
+  lastUpdateTimestamp: "2026-05-05T14:43:44Z"
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: history-weather-harvester
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 60
+  idletimeout: 120
+  package:
+    functionName: history_weather_harvester.main
+    packageref:
+      name: history-weather-harvester-4f563615-615d-4860-a601-1ab48e47913a
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

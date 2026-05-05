@@ -5,21 +5,21 @@ import requests
 from flask import current_app, request
 
 
-# ====== 全局配置 ======
+
 ES_URL = "https://elasticsearch-es-http.elastic.svc.cluster.local:9200"
 INDEX_NAME = "reddit_test"
 
-# ES 凭据所在的 ConfigMap 文件路径
+
 ES_USERNAME_PATH = "/configs/default/shared-data/ES_USERNAME"
 ES_PASSWORD_PATH = "/configs/default/shared-data/ES_PASSWORD"
 
-# 写入 ES 时的请求超时（秒）
+
 ES_TIMEOUT = 5
 
-# 是否对自签名证书 verify SSL（集群内部用 self-signed 通常关闭）
+
 ES_VERIFY_SSL = False
 
-# 期望写入的字段白名单（多余字段不送进 ES，保护 dynamic: strict 索引）
+
 ALLOWED_FIELDS = (
     "id",
     "source",
@@ -31,7 +31,7 @@ ALLOWED_FIELDS = (
     "topics",
     "create_time",
 )
-# ======================
+
 
 
 def _read_config(path: str) -> str:
@@ -40,10 +40,6 @@ def _read_config(path: str) -> str:
 
 
 def _build_es_doc(doc: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-    """
-    从 processor 给的文档里挑出白名单字段，并取出 id 作为 ES 的 _id。
-    返回 (doc_id, body)。
-    """
 
     doc_id = str(doc.get("id", "")).strip()
     if not doc_id:
@@ -58,11 +54,9 @@ def main() -> Tuple[Dict[str, Any], int]:
     try:
         data = request.get_json()
 
-        # MQTrigger 有时把 body 当字符串传过来
         if isinstance(data, str):
             data = json.loads(data)
 
-        # 兼容 processor 输出单条 dict 或 list
         docs = data if isinstance(data, list) else [data]
 
         auth = (
@@ -77,8 +71,7 @@ def main() -> Tuple[Dict[str, Any], int]:
         for doc in docs:
             doc_id, es_body = _build_es_doc(doc)
 
-            # 用 PUT _create/{id} 实现"同一 id 只能写入一次"。
-            # 重复时 ES 返回 409 version_conflict_engine_exception，老数据保留。
+
             res = requests.put(
                 f"{ES_URL}/{INDEX_NAME}/_create/{doc_id}",
                 json=es_body,

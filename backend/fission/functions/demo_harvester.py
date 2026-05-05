@@ -10,15 +10,6 @@ ENQUEUE_URL = "http://router.fission/enqueue/demo_raw"
 
 
 def main() -> str:
-    """
-    Demo harvester.
-
-    每次运行时：
-    1. 生成一个随机数
-    2. 构造 {id, content}
-    3. POST 到 /enqueue/demo_raw
-    4. 由 enqueue 函数写入 Redis list: demo_raw
-    """
 
     item = {
         "id": str(uuid.uuid4()),

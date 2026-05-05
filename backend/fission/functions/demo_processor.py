@@ -5,12 +5,7 @@ from flask import request, current_app
 
 
 def _read_request_json():
-    """
-    尽量兼容 Fission MQTrigger 传入的不同 body 形式：
-    - application/json
-    - text/plain 但内容是 JSON 字符串
-    - JSON string 再套一层
-    """
+
 
     data = request.get_json(silent=True)
 
@@ -38,17 +33,7 @@ def _process_one(item: dict) -> dict:
 
 
 def main() -> str:
-    """
-    Demo processor.
 
-    输入：
-      Redis list demo_raw 里的原始数据
-
-    输出：
-      处理后的 {id, content}
-
-    返回值会被 Fission MQTrigger 写入 resptopic，也就是 demo_processed。
-    """
 
     data = _read_request_json()
 
