@@ -1,10 +1,10 @@
 apiVersion: fission.io/v1
 kind: TimeTrigger
 metadata:
-  name: reddittest-harvester
+  name: reddit-harvester
 spec:
-  cron: '@every 5s'
+  cron: '@every 10m'
   functionref:
     functionweights: null
-    name: reddittest-harvester
+    name: reddit-harvester
     type: name

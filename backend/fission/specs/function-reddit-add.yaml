@@ -1,18 +1,18 @@
 include:
-- ./functions/demo_add.py
+- ./functions/reddit_add.py
 kind: ArchiveUploadSpec
-name: functions-demo-add-py-cc5H
+name: functions-reddit-add-py-fyFU
 
 ---
 apiVersion: fission.io/v1
 kind: Package
 metadata:
-  name: demo-add-2d007fc8-b736-425c-a0d1-662db8263e0c
+  name: reddit-add-3f768d12-f9d6-40a2-b8e7-fd86174fe413
 spec:
   deployment:
     checksum: {}
     type: url
-    url: archive://functions-demo-add-py-cc5H
+    url: archive://functions-reddit-add-py-fyFU
   environment:
     name: python39x
     namespace: ""
@@ -20,13 +20,13 @@ spec:
     checksum: {}
 status:
   buildstatus: none
-  lastUpdateTimestamp: "2026-05-03T10:13:49Z"
+  lastUpdateTimestamp: "2026-05-11T12:02:53Z"
 
 ---
 apiVersion: fission.io/v1
 kind: Function
 metadata:
-  name: demo-add
+  name: reddit-add
 spec:
   InvokeStrategy:
     ExecutionStrategy:
@@ -43,11 +43,12 @@ spec:
   environment:
     name: python39x
     namespace: ""
-  functionTimeout: 60
+  functionTimeout: 300
   idletimeout: 120
   package:
+    functionName: reddit_add.main
     packageref:
-      name: demo-add-2d007fc8-b736-425c-a0d1-662db8263e0c
+      name: reddit-add-3f768d12-f9d6-40a2-b8e7-fd86174fe413
       namespace: ""
   requestsPerPod: 1
   resources: {}

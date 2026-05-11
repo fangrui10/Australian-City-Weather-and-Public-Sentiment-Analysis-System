@@ -1,24 +1,23 @@
 apiVersion: fission.io/v1
 kind: MessageQueueTrigger
 metadata:
-  name: reddittest-processing
+  name: reddit-add-to-es
 spec:
   contentType: application/json
   cooldownPeriod: 300
-  errorTopic: reddittest_errors
+  errorTopic: reddit_errors
   functionref:
     functionweights: null
-    name: reddittest-processor
+    name: reddit-add
     type: name
-  maxReplicaCount: 2
+  maxReplicaCount: 100
   maxRetries: 3
   messageQueueType: redis
   metadata:
     address: redis-headless.redis.svc.cluster.local:6379
-    listLength: "100"
-    listName: reddittest_raw
+    listLength: "10"
+    listName: reddit_processed
   minReplicaCount: 0
   mqtkind: keda
   pollingInterval: 30
-  respTopic: reddittest_processed
-  topic: reddittest_raw
+  topic: reddit_processed

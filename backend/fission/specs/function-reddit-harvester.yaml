@@ -1,18 +1,18 @@
 include:
-- ./functions/demo_processor.py
+- ./functions/reddit_harvester.py
 kind: ArchiveUploadSpec
-name: functions-demo-processor-py-LAiL
+name: functions-reddit-harvester-py-25bf
 
 ---
 apiVersion: fission.io/v1
 kind: Package
 metadata:
-  name: demo-processor-794e1308-835e-484b-af1e-31684be282b4
+  name: reddit-harvester-47138925-be88-4a43-a5df-f6e6252d3cb3
 spec:
   deployment:
     checksum: {}
     type: url
-    url: archive://functions-demo-processor-py-LAiL
+    url: archive://functions-reddit-harvester-py-25bf
   environment:
     name: python39x
     namespace: ""
@@ -20,13 +20,13 @@ spec:
     checksum: {}
 status:
   buildstatus: none
-  lastUpdateTimestamp: "2026-05-03T10:13:49Z"
+  lastUpdateTimestamp: "2026-05-11T12:02:53Z"
 
 ---
 apiVersion: fission.io/v1
 kind: Function
 metadata:
-  name: demo-processor
+  name: reddit-harvester
 spec:
   InvokeStrategy:
     ExecutionStrategy:
@@ -37,14 +37,18 @@ spec:
       TargetCPUPercent: 0
     StrategyType: execution
   concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
   environment:
     name: python39x
     namespace: ""
-  functionTimeout: 60
+  functionTimeout: 600000
   idletimeout: 120
   package:
+    functionName: reddit_harvester.main
     packageref:
-      name: demo-processor-794e1308-835e-484b-af1e-31684be282b4
+      name: reddit-harvester-47138925-be88-4a43-a5df-f6e6252d3cb3
       namespace: ""
   requestsPerPod: 1
   resources: {}

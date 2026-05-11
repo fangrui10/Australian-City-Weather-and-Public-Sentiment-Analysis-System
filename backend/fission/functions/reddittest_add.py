@@ -43,7 +43,7 @@ def _build_es_doc(doc: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
 
     doc_id = str(doc.get("id", "")).strip()
     if not doc_id:
-        raise ValueError("incoming doc 缺少 id 字段，无法作为 ES _id 使用")
+        raise ValueError("no id in document")
 
     es_body = {k: doc[k] for k in ALLOWED_FIELDS if k in doc}
 

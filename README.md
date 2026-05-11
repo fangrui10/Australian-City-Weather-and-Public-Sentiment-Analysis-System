@@ -216,7 +216,7 @@ kubectl port-forward service/elasticsearch-es-http -n elastic 9200:9200
 kubectl port-forward service/kibana-kb-http  -n elastic 5601:5601
 
 # Redis
-kubectl port-forward service/redis-insight --namespace redis 5540:5540
+kubectl port-forward service/redis-insight -n redis 5540:5540
 ```
 
 
@@ -226,61 +226,69 @@ kubectl port-forward service/redis-insight --namespace redis 5540:5540
 ## Fission
 
 ```bash
+# Apply config map
+kubectl apply -f ./backend/fission/specs/shared-data.yaml
+
 # Create Data Workflow Functions
 (
 	cd backend/fission
-	fission function create --spec --name reddittest-harvester --env python39x --code ./functions/reddittest_harvester/reddittest_harvester.py --entrypoint "reddittest_harvester.main"
+	fission function create --spec --name reddit-harvester --env python39x --code ./functions/reddit_harvester.py --configmap shared-data --entrypoint "reddit_harvester.main" --fntimeout 600000 \
 	
 	fission function create --spec \
-      --name reddittest-processor \
+      --name reddit-processor \
       --env python39x \
-      --code ./functions/reddittest_processor.py \
-      --entrypoint "reddittest_processor.main" \
+      --code ./functions/reddit_processor.py \
+      --configmap shared-data \
+      --fntimeout 600 \
+      --entrypoint "reddit_processor.main" \
       
-	fission function create --spec --name reddittest-add --env python39x --code ./functions/reddittest_add.py --configmap shared-data --entrypoint "reddittest_add.main"
+	fission function create --spec --name reddit-add --env python39x --code ./functions/reddit_add.py --configmap shared-data --entrypoint "reddit_add.main" --fntimeout 300
 )
-
-At the begining of ./functions/reddittest_harvester/reddittest_harvester.py adding:
-include:
-- ./functions/reddittest_harvester/reddit_test.json
-
+fission spec apply --specdir backend/fission/specs --wait
 
 # Create triggers
 (
 	cd backend/fission
-	fission timetrigger create --spec \
-      --name reddittest-harvester \
-      --function reddittest-harvester \
-      --cron '@every 5s'
 
     fission mqtrigger create --spec \
-      --name reddittest-processing \
-      --function reddittest-processor \
+      --name reddit-processing \
+      --function reddit-processor \
       --mqtype redis \
       --mqtkind keda \
-      --topic reddittest_raw \
-      --resptopic reddittest_processed \
-      --errortopic reddittest_errors \
+      --topic reddit_raw \
+      --resptopic reddit_processed \
+      --errortopic reddit_errors \
       --minreplicacount 0 \
-      --maxreplicacount 2 \
+      --maxreplicacount 4 \
       --maxretries 3 \
       --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
-      --metadata "listName=reddittest_raw" \
-      --metadata "listLength=100"
+      --metadata "listName=reddit_raw" \
+      --metadata "listLength=2"
 
     fission mqtrigger create --spec \
-      --name reddittest-add-to-es \
-      --function reddittest-add \
+      --name reddit-add-to-es \
+      --function reddit-add \
       --mqtype redis \
       --mqtkind keda \
-      --topic reddittest_processed \
-      --errortopic reddittest_errors \
+      --topic reddit_processed \
+      --errortopic reddit_errors \
       --maxretries 3 \
       --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
-      --metadata "listName=reddittest_processed" \
-      --metadata "listLength=100"
+      --metadata "listName=reddit_processed" \
+      --metadata "listLength=10"
 )
+fission spec apply --specdir backend/fission/specs --wait
+fission function update --name reddit-harvester --fntimeout 600000
+fission function test --name reddit-harvester --timeout 600000s
 
+(
+	cd backend/fission
+    fission timetrigger create --spec \
+          --name reddit-harvester \
+          --function reddit-harvester \
+          --cron '@every 10m'
+)
+fission spec apply --specdir backend/fission/specs --wait
 
 # Weather Harvester Function
 # Create Function
@@ -347,7 +355,7 @@ fission spec apply --specdir backend/fission/specs --wait
 fission spec apply --specdir backend/fission/specs --wait
 
 # Print log
-fission function log -f --name history-weather-harvester
+fission function log -f --name reddit-harvester
 ```
 
 
@@ -356,7 +364,7 @@ fission function log -f --name history-weather-harvester
 
 ```bash
 # Create Social Media Data Index
-curl -XPUT -k 'https://127.0.0.1:9200/reddit_test' \
+curl -XPUT -k 'https://127.0.0.1:9200/reddit_data' \
   --header 'Content-Type: application/json' \
   --data '{
     "settings": {
@@ -399,10 +407,13 @@ curl -XPUT -k 'https://127.0.0.1:9200/reddit_test' \
         "sentiment": {
           "type": "keyword"
         },
-        "topics": {
+        "topic": {
           "type": "keyword"
         },
-        "create_time": {
+        "created_at": {
+          "type": "date"
+        },
+        "ingested_at": {
           "type": "date"
         }
       }
