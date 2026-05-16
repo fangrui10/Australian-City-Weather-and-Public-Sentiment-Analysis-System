@@ -1,0 +1,53 @@
+include:
+- ./functions/weather_sentiment_analysis.py
+kind: ArchiveUploadSpec
+name: functions-weather-sentiment-analysis-py
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: weather-sentiment-analysis
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-weather-sentiment-analysis-py
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: weather-sentiment-analysis
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 120
+  idletimeout: 120
+  package:
+    functionName: weather_sentiment_analysis.main
+    packageref:
+      name: weather-sentiment-analysis
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}

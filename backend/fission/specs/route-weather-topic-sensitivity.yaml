@@ -1,0 +1,21 @@
+apiVersion: fission.io/v1
+kind: HTTPTrigger
+metadata:
+  name: weather-topic-sensitivity
+spec:
+  createingress: false
+  functionref:
+    functionweights: null
+    name: weather-topic-sensitivity
+    type: name
+  host: ""
+  ingressconfig:
+    annotations: null
+    host: '*'
+    path: /analytics/weather-topic-sensitivity
+    tls: ""
+  method: ""
+  methods:
+  - GET
+  prefix: ""
+  relativeurl: /analytics/weather-topic-sensitivity

@@ -1,0 +1,53 @@
+include:
+- ./functions/weather_topic_sensitivity.py
+kind: ArchiveUploadSpec
+name: functions-weather-topic-sensitivity-py
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: weather-topic-sensitivity
+spec:
+  deployment:
+    checksum: {}
+    type: url
+    url: archive://functions-weather-topic-sensitivity-py
+  environment:
+    name: python39x
+    namespace: ""
+  source:
+    checksum: {}
+status:
+  buildstatus: none
+
+---
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: weather-topic-sensitivity
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: poolmgr
+      MaxScale: 0
+      MinScale: 0
+      SpecializationTimeout: 120
+      TargetCPUPercent: 0
+    StrategyType: execution
+  concurrency: 500
+  configmaps:
+  - name: shared-data
+    namespace: ""
+  environment:
+    name: python39x
+    namespace: ""
+  functionTimeout: 120
+  idletimeout: 120
+  package:
+    functionName: weather_topic_sensitivity.main
+    packageref:
+      name: weather-topic-sensitivity
+      namespace: ""
+  requestsPerPod: 1
+  resources: {}
