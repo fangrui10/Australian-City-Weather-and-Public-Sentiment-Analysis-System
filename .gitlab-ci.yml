@@ -5,9 +5,7 @@ pytest:
   stage: test
   image: python:3.9-slim
   before_script:
-    - apt-get update
-    - apt-get install -y build-essential python3-dev libev-dev
-    - python -m pip install --upgrade pip uv
-    - uv sync --dev
+    - python -m pip install --upgrade pip
+    - pip install pytest requests redis==3.5.3 flask==2.1.1 werkzeug==2.0.2
   script:
-    - uv run pytest test -q
+    - pytest test -q
