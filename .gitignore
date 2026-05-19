@@ -5,3 +5,4 @@ models/*
 .DS_Store
 *.bkup
 .pytest_cache/
+.vscode/
