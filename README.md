@@ -34,7 +34,7 @@ The project targets Python 3.9, as defined in `pyproject.toml`.
 cd /path/to/comp90024_team_55
 
 uv python pin 3.9
-uv sync --dev
+uv sync
 ```
 
 This creates/synchronises the local virtual environment and installs both runtime dependencies and test dependencies.
@@ -49,7 +49,6 @@ cd /path/to/comp90024_team_55
 python3.9 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install pytest matplotlib nbformat plotly ipykernel
 ```
 
 ### 5. Configure Access To Existing Services
@@ -272,3 +271,4 @@ This folder contains sample data available for review
 - Running the notebook requires the Fission router port-forward on `127.0.0.1:9090`.
 - If LLM access fails during real processing, `reddit_processor.py` retries and then falls back to `topic=other` and `sentiment=other`.
 - Weather/sentiment analytics only include days where both Reddit sentiment data and BOM weather data are available for the same city.
+
