@@ -6,3 +6,5 @@ models/*
 *.bkup
 .pytest_cache/
 .vscode/
+config.55.yaml
+shared-data.yaml
