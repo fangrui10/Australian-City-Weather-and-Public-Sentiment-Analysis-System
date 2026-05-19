@@ -1,491 +1,274 @@
-# Environment configuration
+# COMP90024 Team 55
+
+This repository contains the source code for COMP90024 Assignment 2, a big data analytics application that studies how Australian city weather relates to Reddit topic sentiment.
+
+The codebase includes Reddit harvesting logic, LLM-based topic/sentiment classification, Bureau of Meteorology weather parsing, Elasticsearch indexing helpers, analytics functions, automated tests, and a Jupyter Notebook client for visualisation.
+
+This README focuses on the steps needed after cloning the repository: local setup, local testing, connecting to the already deployed services, and running the Jupyter Notebook client. Cloud cluster creation and service deployment operations are intentionally not included here.
+
+## Local Environment Configuration
+
+### 1. Install System Packages
+
+On Ubuntu/WSL, install the local build tools used by Python dependencies:
 
 ```bash
-# clone git@gitlab.unimelb.edu.au:rfang3217/comp90024_team_55.git
 sudo apt update -y
+sudo apt install -y build-essential libev-dev jq
+```
 
-# Install jq
-sudo apt install jq -y
+### 2. Install `uv`
 
-# Config python environment using uv
+The project uses `uv` to manage the Python environment and dependencies.
+
+```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 source ~/.bashrc
+```
 
-cd your_project
+### 3. Create The Python Environment
 
-uv init
+The project targets Python 3.9, as defined in `pyproject.toml`.
+
+```bash
+cd /path/to/comp90024_team_55
+
 uv python pin 3.9
-uv sync
+uv sync --dev
+```
 
-sudo apt install -y build-essential libev-dev
-uv add -r requirements.txt
+This creates/synchronises the local virtual environment and installs both runtime dependencies and test dependencies.
 
-uv sync
+### 4. Alternative Setup Without `uv`
 
+If `uv` is unavailable, use a normal Python 3.9 virtual environment:
 
-uv venv ccc_venv --python 3.12
-source ccc_venv/bin/activate
-# Install openstack client
-uv pip install --python ccc_venv/bin/python \
-  python-openstackclient \
-  python-cinderclient \
-  python-keystoneclient \
-  python-magnumclient \
-  python-neutronclient \
-  python-novaclient \
-  python-octaviaclient
+```bash
+cd /path/to/comp90024_team_55
 
-# Install kubectl
+python3.9 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install pytest matplotlib nbformat plotly ipykernel
+```
+
+### 5. Configure Access To Existing Services
+
+The notebook and local index helper scripts call services through local ports. To expose those ports, install `kubectl` locally and configure it with the provided kubeconfig file.
+
+```bash
+# Install kubectl if it is not already installed.
 curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
 sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 
-# Install helm
-curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
-chmod 700 get_helm.sh
-./get_helm.sh
-
-
-ssh -i .\.ssh\RuiFang.pem ubuntu@172.26.134.113
-```
-
-## Automated back-end tests
-
-The `test/` folder contains automated pytest tests for the back-end source code.
-These tests mock external services such as Reddit, the LLM endpoint, Redis, and
-Elasticsearch, so they can be run locally without a live Kubernetes/Fission
-deployment.
-
-```bash
-uv sync --dev
-uv run pytest test -q
-```
-
-The current test suite covers Reddit harvesting and processing, Elasticsearch
-bulk insertion handling, BOM weather parsing, weather-sentiment analytics, and
-Redis enqueue behaviour.
-
-```bash
-30 passed
-```
-
-## Create Kubernetes Cluster
-
-```bash
-openstack coe cluster create\
-  --cluster-template "kubernetes-v1.34.6-melbourne-qh2-uom-v1" \
-  --node-count 3 \
-  --master-count 1 \
-  --master-flavor "uom.mse.2c9g"\
-  --flavor "uom.mse.2c9g"\
-  comp90024
-
-# Healthy Check
-openstack coe cluster show comp90024 --fit-width
-```
-
-## Config KubeCTL
-
-```bash
-# Create Config File
-openstack coe cluster config comp90024
-mv config ~/.kube/config # if it doesn't exist, use command to create: mkdir -p ~/.kube
+# Configure kubectl with the kubeconfig file from this repository.
+mkdir -p ~/.kube
+cp config ~/.kube/config
 chmod 600 ~/.kube/config
 
-# Check if the configuration was successful
+# Check whether the existing cluster is reachable.
 kubectl get nodes
 ```
 
-## Create persistent storage to prevent data from being deleted
+Open the required port-forward sessions before running the notebook or Elasticsearch index scripts. Keep these commands running in separate terminal tabs.
 
 ```bash
-kubectl apply -f ../comp90024/installation/storage-class.yaml # Change to your own path
-
-# Check if the configuration was successful
-kubectl get storageclass
-```
-
-## Install ElasticSearch
-
-```bash
-helm repo add elastic https://helm.elastic.co
-helm repo update
-helm upgrade --install elastic-operator elastic/eck-operator\
-  --namespace elastic\
-  --create-namespace\
-  --version "v3.2.0"
-
-# Check
-kubectl get pods -n elastic --watch
-
-# Apply Elastic Search
-kubectl apply -f ./installation/elasticsearch.yaml
-
-# Check
-kubectl get pods -n elastic --watch
-
-# Set Password
-kubectl -n elastic create secret generic elasticsearch-es-elastic-user\
-  --from-literal=elastic='elastic'\
-  --dry-run=client -o yaml\
-  | kubectl apply -f -
-```
-
-## Install Kibana
-
-Kibana is a frontend that shows what's in ElasticSearch database.
-
-```bash
-# Install
-kubectl apply -f ./installation/kibana.yaml
-
-# Check
-kubectl get pods -n elastic --watch
-kubectl get service -n elastic
-```
-
-## Deploy Fission
-
-```bash
-export FISSION_VERSION='1.22.0'
-kubectl create -k "github.com/fission/fission/crds/v1?ref=v${FISSION_VERSION}"
-helm repo add fission-charts "https://fission.github.io/fission-charts/"
-helm repo update
-helm upgrade fission fission-charts/fission-all --install\
-  --version ${FISSION_VERSION}\
-  --namespace fission \
-  --create-namespace\
-  --set routerServiceType='ClusterIP'\
-  --set persistence.storageClass='perfretain'
- 
-# Check
-kubectl get pods -n fission --watch
-```
-
-## Install Fission Client
-
-```bash
-# Install
-OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-curl -L https://github.com/fission/fission/releases/download/v${FISSION_VERSION}/fission-v${FISSION_VERSION}-${OS}-amd64 -o /tmp/fission\
-   && chmod +x /tmp/fission && sudo mv /tmp/fission /usr/local/bin/
-
-# Check
-fission check
-```
-
-
-
-# Environment Validation
-
-```bash
-# Create an env and a function to test if fission works well
-(
-  cd fission
-  fission env create --name python --image fission/python-env --builder fission/python-builder
-  fission function create --name health --env python --code ./functions/health.py
-  fission function test --name health | jq '.'
-)
-
-# If unable to authenticate, try run below command first
-(cd fission;  fission function update --name health --code ./functions/health.py;  fission function test --name health | jq '.')
-
-# Delete function and env just created
-fission function delete --name health
-fission env delete --name python
-
-```
-
-## Check ElasticSearch by kibana
-
-```bash
-kubectl port-forward service/kibana-kb-http  -n elastic 5601:5601
-
-https://localhost:5601/
-```
-
-## Open a shell in nodes or pods
-
-```bash
-kubectl get nodes
-# Shell on a node
-kubectl debug node/comp90024-r5f2ddbvegvd-default-worker-nq8jj-c498s -it --image=busybox --profile=general
-
-# Shell on ElasticSearch pods
-kubectl exec elasticsearch-es-default-0 -it --namespace elastic -- /bin/bash
-```
-
-
-
-```bash
-cd /mnt/d/Study/UniMelbSubjects/CCC_RE/Assignment2/comp90024_team_55
-source ./ccc_venv/bin/activate
-```
-
-# Development Record
-
-## Port-Forward
-
-```bash
-# Fission
+# Fission router for analytics APIs used by the notebook.
 kubectl port-forward service/router -n fission 9090:80
 
-# Elastic Search
+# Elasticsearch for local index creation and direct checks.
 kubectl port-forward service/elasticsearch-es-http -n elastic 9200:9200
 
-# Kibana
-kubectl port-forward service/kibana-kb-http  -n elastic 5601:5601
+# Kibana web UI, optional for inspecting Elasticsearch data.
+kubectl port-forward service/kibana-kb-http -n elastic 5601:5601
 
-# Redis
+# Redis Insight, optional for inspecting queue data.
 kubectl port-forward service/redis-insight -n redis 5540:5540
 ```
 
+## Local Testing
 
-
-
-
-## Fission
+The automated test suite is in `test/`. The tests mock external services such as Reddit, Redis, Elasticsearch, the BOM weather endpoint, and the LLM API, so they can run locally without a live cloud deployment.
 
 ```bash
-# Apply config map
-kubectl apply -f ./backend/fission/specs/shared-data.yaml
-
-# Create Data Workflow Functions
-(
-	cd backend/fission
-	fission function create --spec --name reddit-harvester --env python39x --code ./functions/reddit_harvester.py --configmap shared-data --entrypoint "reddit_harvester.main" --fntimeout 600000 \
-	
-	fission function create --spec \
-      --name reddit-processor \
-      --env python39x \
-      --code ./functions/reddit_processor.py \
-      --configmap shared-data \
-      --fntimeout 600 \
-      --entrypoint "reddit_processor.main" \
-      
-	fission function create --spec --name reddit-add --env python39x --code ./functions/reddit_add.py --configmap shared-data --entrypoint "reddit_add.main" --fntimeout 300
-)
-fission spec apply --specdir backend/fission/specs --wait
-
-# Create triggers
-(
-	cd backend/fission
-
-    fission mqtrigger create --spec \
-      --name reddit-processing \
-      --function reddit-processor \
-      --mqtype redis \
-      --mqtkind keda \
-      --topic reddit_raw \
-      --resptopic reddit_processed \
-      --errortopic reddit_errors \
-      --minreplicacount 0 \
-      --maxreplicacount 4 \
-      --maxretries 3 \
-      --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
-      --metadata "listName=reddit_raw" \
-      --metadata "listLength=2"
-
-    fission mqtrigger create --spec \
-      --name reddit-add-to-es \
-      --function reddit-add \
-      --mqtype redis \
-      --mqtkind keda \
-      --topic reddit_processed \
-      --errortopic reddit_errors \
-      --maxretries 3 \
-      --metadata "address=redis-headless.redis.svc.cluster.local:6379" \
-      --metadata "listName=reddit_processed" \
-      --metadata "listLength=10"
-)
-fission spec apply --specdir backend/fission/specs --wait
-fission function update --name reddit-harvester --fntimeout 600000
-fission function test --name reddit-harvester --timeout 600000s
-
-(
-	cd backend/fission
-    fission timetrigger create --spec \
-          --name reddit-harvester \
-          --function reddit-harvester \
-          --cron '@every 10m'
-)
-fission spec apply --specdir backend/fission/specs --wait
-
-# Weather Harvester Function
-# Create Function
-(
-  cd backend/fission
-
-  fission function create --spec \
-    --name history-weather-harvester \
-    --env python39x \
-    --src ./functions/history_weather_harvester.py \
-    --src ./functions/weather_harvester_comm.py \
-    --entrypoint "history_weather_harvester.main" \
-    --configmap shared-data
-
-  fission function create --spec \
-    --name realtime-weather-harvester \
-    --env python39x \
-    --src ./functions/realtime_weather_harvester.py \
-    --src ./functions/weather_harvester_comm.py \
-    --entrypoint "realtime_weather_harvester.main" \
-    --configmap shared-data
-)
-
-# Create Trigger
-(
-	cd backend/fission
-	fission timetrigger create --spec \
-        --name realtime-weather-daily \
-        --function realtime-weather-harvester \
-        --cron "0 22 * * *"
-)
-
-# Increase timeout time, run history weather harvester
-fission function update --name history-weather-harvester --fntimeout 600
-fission function test --name history-weather-harvester --timeout 600s
-
-fission spec apply --specdir backend/fission/specs --wait
-
-# Elastic Search Query Function
-# Create Function
-(
-	cd backend/fission
-	fission function create --spec \
-		--name get-sentiments \
-         --env python39x \
-         --code ./functions/get_sentiments.py \
-         --entrypoint "get_sentiments.main" \
-         --configmap shared-data
-)
-
-# Add HTTPTrigger
-(
-	cd backend/fission
-	fission route create --spec \
-		--url /elasticsearch/reddit_test/sentiments \
-		--function get-sentiments \
-         --method GET \
-		--name get-sentiments
-)
-
-
-
-# Apply spec to cloud cluster
-fission spec apply --specdir backend/fission/specs --wait
-
-# Print log
-fission function log -f --name reddit-harvester
+uv run pytest test -q
 ```
 
+Expected result for the current repository:
 
+```text
+30 passed
+```
 
-## Elastic Search
+The tests cover:
+
+- Reddit harvesting, pagination, checkpointing, and enqueue behaviour.
+- LLM classification parsing, retry fallback, and duplicate filtering.
+- Elasticsearch bulk insertion handling for Reddit documents.
+- BOM weather CSV parsing and weather document upsert payloads.
+- Weather/sentiment analytics aggregation and query validation.
+- Redis enqueue routing.
+
+## Local Client Usage
+
+The client is `frontend/frontend.ipynb`. It is a Jupyter Notebook used to call analytics REST APIs and visualise the returned JSON data.
+
+Install the local Jupyter kernel:
 
 ```bash
-# Create Social Media Data Index
-curl -XPUT -k 'https://127.0.0.1:9200/reddit_data' \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "settings": {
-      "index": {
-        "number_of_shards": 3,
-        "number_of_replicas": 1
-      },
-      "analysis": {
-        "analyzer": {
-          "default": {
-            "type": "standard"
-          }
-        }
-      }
-    },
-    "mappings": {
-      "dynamic": "strict",
-      "properties": {
-        "id": {
-          "type": "keyword"
-        },
-        "source": {
-          "type": "keyword"
-        },
-        "city": {
-          "type": "keyword"
-        },
-        "title": {
-          "type": "text",
-          "fields": {
-            "keyword": { "type": "keyword", "ignore_above": 256 }
-          }
-        },
-        "body": {
-          "type": "text"
-        },
-        "tags": {
-          "type": "keyword"
-        },
-        "sentiment": {
-          "type": "keyword"
-        },
-        "topic": {
-          "type": "keyword"
-        },
-        "created_at": {
-          "type": "date"
-        },
-        "ingested_at": {
-          "type": "date"
-        }
-      }
-    }
-  }' \
-  --user 'elastic:elastic' | jq '.'
-  
-# Create Weather index
-curl -XPUT -k 'https://127.0.0.1:9200/city_weather' \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "settings": {
-      "index": {
-        "number_of_shards": 3,
-        "number_of_replicas": 1
-      }
-    },
-    "mappings": {
-      "dynamic": "strict",
-      "properties": {
-        "city":               { "type": "keyword" },
-        "product_id":         { "type": "keyword" },
-        "date":               { "type": "date", "format": "yyyy-MM-dd" },
-
-        "min_temp_c":         { "type": "float"   },
-        "max_temp_c":         { "type": "float"   },
-        "rainfall_mm":        { "type": "float"   },
-        "evaporation_mm":     { "type": "float"   },
-        "sunshine_hours":     { "type": "float"   },
-
-        "gust_dir":           { "type": "keyword" },
-        "gust_speed_kmh":     { "type": "integer" },
-        "gust_time":          { "type": "keyword" },
-
-        "temp_9am_c":         { "type": "float"   },
-        "rh_9am_pct":         { "type": "integer" },
-        "cloud_9am_oktas":    { "type": "integer" },
-        "wind_dir_9am":       { "type": "keyword" },
-        "wind_speed_9am_kmh": { "type": "integer" },
-        "pressure_9am_hpa":   { "type": "float"   },
-
-        "temp_3pm_c":         { "type": "float"   },
-        "rh_3pm_pct":         { "type": "integer" },
-        "cloud_3pm_oktas":    { "type": "integer" },
-        "wind_dir_3pm":       { "type": "keyword" },
-        "wind_speed_3pm_kmh": { "type": "integer" },
-        "pressure_3pm_hpa":   { "type": "float"   },
-
-        "source":             { "type": "keyword" },
-        "ingested_at":        { "type": "date"    }
-      }
-    }
-  }' \
-  --user 'elastic:elastic' | jq '.'
+uv run python -m ipykernel install --user --name comp90024-team-55
 ```
+
+Open the notebook:
+
+```bash
+uv run jupyter notebook frontend/frontend.ipynb
+```
+
+In Jupyter, select the `comp90024-team-55` kernel and run the notebook cells from top to bottom.
+
+The notebook currently expects analytics APIs to be reachable from the local machine, for example:
+
+```text
+http://127.0.0.1:9090/analytics/weather-topic-sensitivity
+http://127.0.0.1:9090/analytics/weather-city-sensitivity
+http://127.0.0.1:9090/analytics/weather-deep-dive
+```
+
+If the API base URL is different in your environment, update the API constants in `frontend/frontend.ipynb` before running the cells.
+
+The notebook visualises:
+
+- Weather-topic sensitivity by city, weather metric, topic, and sentiment.
+- City-level correlation between weather conditions and overall sentiment.
+- Deep-dive comparisons between normal and extreme weather days.
+
+## Local Elasticsearch Index Helpers
+
+The `database/` folder contains helper scripts for creating the Elasticsearch indexes used by the application:
+
+- `database/create_ES_index_reddit.sh`: creates the `reddit_data` index for processed Reddit posts.
+- `database/create_ES_index_weather.sh`: creates the `city_weather` index for Bureau of Meteorology weather records.
+
+These scripts assume Elasticsearch is reachable at `https://127.0.0.1:9200` with username/password `elastic:elastic`. If your local Elasticsearch address or credentials differ, edit the script before running it.
+
+```bash
+bash database/create_ES_index_reddit.sh
+bash database/create_ES_index_weather.sh
+```
+
+## Project Structure
+
+```text
+.
+├── README.md
+├── README.md.bkup
+├── pyproject.toml
+├── uv.lock
+├── requirements.txt
+├── config
+├── backend/
+│   ├── fission/
+│   │   ├── functions/
+│   │   └── specs/
+│   ├── python39x/
+│   └── vllm/
+│
+├── frontend/
+│   └── frontend.ipynb
+├── database/
+│   ├── create_ES_index_reddit.sh
+│   └── create_ES_index_weather.sh
+├── data/
+└── test/
+```
+
+## File And Folder Description
+
+### Repository Root
+
+- `README.md`: local setup, testing, client usage, and project structure documentation.
+- `README.md.bkup`: backup of the previous README content.
+- `pyproject.toml`: Python project metadata and dependencies for `uv`.
+- `uv.lock`: locked dependency versions generated by `uv`.
+- `requirements.txt`: dependency list used by the custom Python runtime and fallback local setup.
+- `config`: kubeconfig file used by `kubectl` to connect to the existing deployed services.
+- `.gitignore`: ignores generated Python cache files and local virtual environments.
+
+### `frontend/`
+
+- `frontend/frontend.ipynb`: Jupyter Notebook client. It calls analytics REST APIs, loads JSON responses, and produces visualisations for the weather and Reddit sentiment scenarios.
+
+### `backend/fission/functions/`
+
+- `reddit_harvester.py`: harvests submissions from Australian city subreddits through Arctic Shift, normalises Reddit records, and prepares raw documents for the queue workflow.
+- `reddit_processor.py`: classifies Reddit posts into topic and sentiment labels with the configured LLM endpoint, handles LLM fallback, filters duplicates, and prepares processed documents.
+- `reddit_add.py`: inserts processed Reddit documents into the `reddit_data` Elasticsearch index using the bulk API.
+- `enqueue.py`: generic Redis queue producer for JSON payloads.
+- `weather_harvester_comm.py`: shared BOM weather parsing, cleaning, fetching, and Elasticsearch upsert utilities.
+- `history_weather_harvester.py`: historical BOM weather harvester for configured Australian capital cities.
+- `realtime_weather_harvester.py`: daily BOM weather harvester for ongoing observations.
+- `weather_city_sensitivity.py`: analytics function for city-level correlation between weather factors and sentiment.
+- `weather_topic_sensitivity.py`: analytics function for topic-level sentiment by weather range.
+- `weather_deep_dive_analysis.py`: analytics function for comparing normal and extreme weather days.
+- `demo_harvester.py`, `demo_processor.py`, `demo_add.py`: demonstration files from the earlier queue workflow prototype.
+
+### `backend/fission/specs/`
+
+This folder stores deployment specifications for the Fission functions. They are useful for understanding the intended runtime wiring, function names, routes, timers, and queue triggers, but local setup does not require running these specs.
+
+- `env-python39x.yaml`: custom Python 3.9 runtime environment specification.
+- `shared-data.yaml`: configuration values for Elasticsearch and the LLM endpoint.
+- `function-*.yaml`: function/package specifications.
+- `route-*.yaml`: HTTP route specifications for analytics endpoints.
+- `mqtrigger-*.yaml`: queue trigger specifications for the Reddit processing pipeline.
+- `timetrigger-*.yaml`: scheduled trigger specifications for Reddit and weather harvesters.
+- `fission-deployment-config.yaml`: deployment metadata.
+- `.specignore`: files ignored during spec packaging.
+- `README`: generated notes for Fission specs.
+
+### `backend/python39x/`
+
+This folder is the environment used in fission.
+
+- `Dockerfile`: custom Python 3.9 runtime image definition.
+- `requirements.txt`: packages installed into the custom runtime image.
+- `server.py`, `flask_sockets.py`, `socket_tracker.py`: runtime support files for the custom function environment.
+
+### `backend/vllm/`
+
+- `vllm_deploy.sh`: script for launching the OpenAI-compatible vLLM server used by `reddit_processor.py`. It is deployed in a separate GPU server.  It shows the model server settings expected by the classifier.
+
+### `database/`
+
+This folder contains elastic search commands that need to be run from the command line. More elastic search queries are in fission functions code.
+
+- `create_ES_index_reddit.sh`: creates the `reddit_data` Elasticsearch mapping.
+- `create_ES_index_weather.sh`: creates the `city_weather` Elasticsearch mapping.
+
+### `data/`
+
+This folder contains sample data available for review
+
+- `reddit_test.json`: sample Reddit data.
+- `melbourne_IDCJDW3033_202604.csv`: sample BOM weather CSV data.
+- `bertopic_topic_info.csv`: BERTopic topic summary output.
+- `llm_classification_results.jsonl`: saved LLM classification experiment results.
+- `llm_classification_summary.json`: summary metrics from LLM classification experiments.
+
+### `test/`
+
+- `conftest.py`: pytest setup that adds Fission function modules to the Python path and creates a Flask test app.
+- `test_reddit_harvester.py`: tests Reddit harvesting, normalisation, pagination, checkpointing, and enqueue behaviour.
+- `test_reddit_processor.py`: tests LLM classification parsing, fallback behaviour, and duplicate filtering.
+- `test_reddit_add.py`: tests Elasticsearch bulk insertion, duplicate handling, empty batches, and missing IDs.
+- `test_weather_harvester.py`: tests BOM CSV parsing and weather Elasticsearch upsert payloads.
+- `test_weather_analysis.py`: tests city, topic, and deep-dive weather/sentiment analytics.
+- `test_enqueue.py`: tests Redis enqueue routing.
+
+## Notes And Limitations
+
+- Local tests do not require live Reddit, Redis, Elasticsearch, BOM, or LLM services because those dependencies are mocked.
+- Running the notebook requires the Fission router port-forward on `127.0.0.1:9090`.
+- If LLM access fails during real processing, `reddit_processor.py` retries and then falls back to `topic=other` and `sentiment=other`.
+- Weather/sentiment analytics only include days where both Reddit sentiment data and BOM weather data are available for the same city.

@@ -1,4 +1,4 @@
-curl -XPUT -k 'https://127.0.0.1:9200/reddit_test' \
+curl -XPUT -k 'https://127.0.0.1:9200/reddit_data' \
   --header 'Content-Type: application/json' \
   --data '{
     "settings": {
@@ -41,10 +41,13 @@ curl -XPUT -k 'https://127.0.0.1:9200/reddit_test' \
         "sentiment": {
           "type": "keyword"
         },
-        "topics": {
+        "topic": {
           "type": "keyword"
         },
-        "create_time": {
+        "created_at": {
+          "type": "date"
+        },
+        "ingested_at": {
           "type": "date"
         }
       }
