@@ -63,8 +63,9 @@ sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 
 # Configure kubectl with the kubeconfig file from this repository.
 mkdir -p ~/.kube
-cp config.55.yaml ~/.kube/config.55.yaml
-chmod 600 ~/.kube/config.55.yaml
+cp config.55.yaml ~/.kube/config
+chmod 600 ~/.kube/config
+
 
 # Check whether the existing cluster is reachable.
 kubectl get nodes
