@@ -1,42 +1,13 @@
-name: CI
+stages:
+  - test
 
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-
-jobs:
-  test:
-    name: Run automated tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install system dependencies
-        run: |
-          # Some Python dependencies build native extensions, so CI installs
-          # the same basic build tools needed during local development.
-          sudo apt-get update
-          sudo apt-get install -y build-essential python3-dev libev-dev
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python
-        run: |
-          # The project metadata requires Python >=3.9,<3.10.
-          uv python install 3.9
-
-      - name: Install dependencies
-        run: |
-          # Include the dev dependency group so pytest is available in CI.
-          uv sync --dev
-
-      - name: Run tests
-        run: |
-          # Run the mocked local test suite to catch regressions on every push
-          # and pull request without needing live cloud services.
-          uv run pytest test -q
+pytest:
+  stage: test
+  image: python:3.9-slim
+  before_script:
+    - apt-get update
+    - apt-get install -y build-essential python3-dev libev-dev
+    - python -m pip install --upgrade pip uv
+    - uv sync --dev
+  script:
+    - uv run pytest test -q
