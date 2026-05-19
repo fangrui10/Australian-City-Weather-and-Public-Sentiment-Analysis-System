@@ -49,3 +49,8 @@ dependencies = [
     "zope-event==4.5.0",
     "zope-interface==5.4.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+]

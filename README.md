@@ -48,6 +48,26 @@ chmod 700 get_helm.sh
 ssh -i .\.ssh\RuiFang.pem ubuntu@172.26.134.113
 ```
 
+## Automated back-end tests
+
+The `test/` folder contains automated pytest tests for the back-end source code.
+These tests mock external services such as Reddit, the LLM endpoint, Redis, and
+Elasticsearch, so they can be run locally without a live Kubernetes/Fission
+deployment.
+
+```bash
+uv sync --dev
+uv run pytest test -q
+```
+
+The current test suite covers Reddit harvesting and processing, Elasticsearch
+bulk insertion handling, BOM weather parsing, weather-sentiment analytics, and
+Redis enqueue behaviour.
+
+```bash
+30 passed
+```
+
 ## Create Kubernetes Cluster
 
 ```bash
