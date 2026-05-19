@@ -60,9 +60,6 @@ def main() -> Tuple[Dict[str, Any], int]:
 
         docs = data if isinstance(data, list) else [data]
 
-        # 修改原因: 上游 reddit_processor 现在会做 ES _mget 去重，全部命中时会返回 []。
-        # 如果不在这里短路，下面会构造一个只有 "\n" 的 _bulk payload 发给 ES，
-        # 触发 400 Bad Request。空 batch 直接返回 200 即可。
         if not docs:
             try:
                 current_app.logger.info(
@@ -85,18 +82,7 @@ def main() -> Tuple[Dict[str, Any], int]:
             _read_config(ES_PASSWORD_PATH),
         )
 
-        # 修改前:
-        #     bulk_lines = []
-        #     bulk_doc_ids = []
-        #     for doc in docs:
-        #         doc_id, es_body = _build_es_doc(doc)   # 无 id 会抛 ValueError 导致整批 500
-        #         bulk_lines.append(json.dumps({"create": {"_id": doc_id}}))
-        #         bulk_lines.append(json.dumps(es_body, ensure_ascii=False))
-        #         bulk_doc_ids.append(doc_id)
-        #     bulk_payload = "\n".join(bulk_lines) + "\n"
-        #
-        # 修改原因: 用户要求"没有 id 或 id 重复都丢弃"。无 id 应该是丢弃单条，
-        # 而不是让整批 _bulk 请求失败，因此把 ValueError 改成跳过当前 doc。
+
         bulk_lines = []
         bulk_doc_ids = []
         skipped_no_id = 0
@@ -173,7 +159,6 @@ def main() -> Tuple[Dict[str, Any], int]:
             "received": len(docs),
             "created": created_count,
             "duplicates": conflict_count,
-            # 新增: 报告因为缺 id 而被跳过的条数（配合 processor 的去重逻辑）
             "skipped_no_id": skipped_no_id,
             "results": results,
         }, 200
