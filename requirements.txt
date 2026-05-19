@@ -18,7 +18,10 @@ ipykernel>=6.31.0
 itsdangerous==2.0.1
 jinja2==3.0.2
 markupsafe==2.0.1
+matplotlib>=3.9.4
+nbformat>=5.10.4
 pandas==2.2.2
+plotly>=6.7.0
 pyparsing==2.4.7
 python-cinderclient>=9.7.0
 python-dateutil==2.8.2
