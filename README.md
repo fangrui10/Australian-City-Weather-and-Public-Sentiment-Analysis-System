@@ -1,4 +1,4 @@
-# COMP90024 Team 55
+# Australian City Weather and Public Sentiment Analysis System Based on Large Models
 
 This repository contains the source code for COMP90024 Assignment 2, a big data analytics application that studies how Australian city weather relates to Reddit topic sentiment.
 

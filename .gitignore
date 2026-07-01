@@ -8,3 +8,7 @@ models/*
 .vscode/
 config.55.yaml
 shared-data.yaml
+.pytest_cache/
+*.gitlab-ci.yml
+data/
+docs/

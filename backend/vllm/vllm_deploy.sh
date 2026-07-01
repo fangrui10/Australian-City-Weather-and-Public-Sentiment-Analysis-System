@@ -1,4 +1,3 @@
-export VLLM_API_KEY="ccc_team55"
 echo "API key: $VLLM_API_KEY"
 
 vllm serve /root/autodl-tmp/qwen3.5-9b4bit \
